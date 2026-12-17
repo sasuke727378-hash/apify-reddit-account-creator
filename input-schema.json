@@ -1,31 +1,38 @@
 {
-  "title": "Reddit Account Creator",
+  "title": "Authorized Website Smoke Test",
+  "description": "Check basic page availability and metadata on websites you own or are authorized to test.",
   "type": "object",
   "schemaVersion": 1,
   "properties": {
-    "username": {
-      "title": "Username",
-      "type": "string",
-      "description": "Desired Reddit username"
-    },
-    "password": {
-      "title": "Password",
-      "type": "string",
-      "description": "Account password"
-    },
-    "email": {
-      "title": "Email",
-      "type": "string",
-      "description": "Email address for verification"
-    },
-    "proxyUrls": {
-      "title": "Proxy URLs",
+    "startUrls": {
+      "title": "Start URLs",
       "type": "array",
+      "description": "HTTP or HTTPS pages on domains you are authorized to test.",
+      "editor": "stringList",
       "items": {
         "type": "string"
-      },
-      "description": "Optional list of proxy URLs (e.g. http://user:pass@ip:port)"
+      }
+    },
+    "allowedDomains": {
+      "title": "Allowed Domains",
+      "type": "array",
+      "description": "Exact hostnames permitted for this run, e.g. example.com.",
+      "editor": "stringList",
+      "items": {
+        "type": "string"
+      }
+    },
+    "maxRequestsPerCrawl": {
+      "title": "Maximum Pages",
+      "type": "integer",
+      "description": "Maximum number of pages to check (1–20).",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 20
     }
   },
-  "required": []
+  "required": [
+    "startUrls",
+    "allowedDomains"
+  ]
 }
