@@ -1,0 +1,7 @@
+{
+  "actorSpecification": 1,
+  "name": "authorized-site-smoke-test",
+  "title": "Authorized Website Smoke Test",
+  "version": "1.0",
+  "buildTag": "latest"
+}
