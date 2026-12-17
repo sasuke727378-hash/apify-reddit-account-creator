@@ -1,14 +1,14 @@
 {
-  "name": "apify-reddit-account-creator",
+  "name": "authorized-site-smoke-test",
   "version": "1.0.0",
-  "description": "Reddit account creator using Crawlee + Playwright",
+  "description": "A bounded Playwright smoke tester for authorized websites",
   "type": "module",
   "main": "main.js",
+  "scripts": {
+    "start": "node main.js"
+  },
   "dependencies": {
     "apify": "^3.0.0",
     "@crawlee/playwright": "^3.7.0"
-  },
-  "scripts": {
-    "start": "node main.js"
   }
 }
