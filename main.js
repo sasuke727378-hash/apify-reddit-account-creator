@@ -1,75 +1,38 @@
 import { Actor } from 'apify';
 import { PlaywrightCrawler } from '@crawlee/playwright';
-import { randomUserAgent } from '@crawlee/utils';
 
 await Actor.init();
+const input = await Actor.getInput() ?? {};
+const startUrls = input.startUrls ?? [];
+const allowedDomains = new Set((input.allowedDomains ?? []).map((d) => d.toLowerCase()));
+const maxRequests = Math.min(Math.max(Number(input.maxRequestsPerCrawl ?? 5), 1), 20);
 
-const input = await Actor.getInput() || {};
+if (!startUrls.length) throw new Error('Add at least one URL in startUrls.');
+if (!allowedDomains.size) throw new Error('Add the domains you own or are authorized to test in allowedDomains.');
 
-// Auto-generate if not provided
-let username = input.username;
-let password = input.password;
-let email = input.email;
-const proxyUrls = input.proxyUrls || [];
-
-if (!username) {
-    username = `user${Math.random().toString(36).slice(2)}${Date.now().toString().slice(-4)}`;
-}
-if (!password) {
-    password = 'Pass' + Math.random().toString(36).slice(2) + '!' + Date.now().toString().slice(-4);
-}
-if (!email) {
-    email = `${username}@tempmail.example.com`;  // Replace with real temp email service
-}
-
-console.log(`Using credentials - Username: ${username}, Email: ${email}`);
+const requests = startUrls.map((item) => {
+    const url = new URL(typeof item === 'string' ? item : item.url);
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error(`Unsupported URL protocol: ${url.protocol}`);
+    if (!allowedDomains.has(url.hostname.toLowerCase())) throw new Error(`Host ${url.hostname} is not in allowedDomains.`);
+    return { url: url.toString() };
+}).slice(0, maxRequests);
 
 const crawler = new PlaywrightCrawler({
     headless: true,
-    proxyConfiguration: proxyUrls.length > 0 ? await Actor.createProxyConfiguration({ proxyUrls }) : undefined,
-    launchContext: {
-        userAgent: randomUserAgent(),
+    maxRequestsPerCrawl: maxRequests,
+    maxConcurrency: 1,
+    requestHandlerTimeoutSecs: 60,
+    requestHandler: async ({ page, request, log }) => {
+        const response = await page.goto(request.url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+        const result = {
+            url: page.url(),
+            statusCode: response?.status() ?? null,
+            title: await page.title(),
+            pageTextPreview: (await page.locator('body').innerText().catch(() => '')).slice(0, 1000),
+            checkedAt: new Date().toISOString(),
+        };
+        await Actor.pushData(result);
+        log.info(`Checked ${result.url}: HTTP ${result.statusCode ?? 'unknown'}`);
     },
-    requestHandler: async ({ page, request }) => {
-        console.log(`Processing: ${request.url}`);
-
-        // Go to Reddit register
-        await page.goto('https://www.reddit.com/register', { 
-            waitUntil: 'networkidle', 
-            timeout: 60000 
-        });
-
-        // Fill signup form - selectors may need updating
-        await page.waitForSelector('input[name="username"]', { timeout: 30000 });
-        await page.fill('input[name="username"]', username);
-        
-        await page.fill('input[name="password"]', password);
-        
-        // Email if separate field
-        try {
-            await page.fill('input[name="email"]', email);
-        } catch (e) {
-            console.log('No direct email field or already filled');
-        }
-
-        // Click continue/submit buttons - adjust as needed
-        await page.click('button[type="submit"], button:has-text("Continue"), button:has-text("Sign up")');
-
-        // Handle potential CAPTCHA or next steps (manual or solver needed)
-        console.log('Waiting for potential verification...');
-        await page.waitForTimeout(10000); // Placeholder
-
-        // Check for success
-        if (page.url().includes('welcome') || await page.locator('text=Welcome').count() > 0) {
-            console.log(`✅ Account likely created: ${username}`);
-            await Actor.pushData({ success: true, username, email });
-        } else {
-            throw new Error('Signup did not complete successfully. Check logs/screenshots.');
-        }
-    },
-    maxRequestsPerCrawl: 1,
 });
-
-await crawler.run([{ url: 'https://www.reddit.com/register' }]);
-
-await Actor.exit();
+try { await crawler.run(requests); } finally { await Actor.exit(); }
